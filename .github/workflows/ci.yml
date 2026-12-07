@@ -21,13 +21,15 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: tasty_house_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci_password
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-cmd="mysqladmin ping -h localhost -uci_user -pci_password"
           --health-interval=10s
           --health-timeout=5s
-          --health-retries=5
+          --health-retries=10
 
     defaults:
       run:
@@ -49,18 +51,19 @@ jobs:
 
       - name: Generate Prisma Client & Push Schema
         run: |
+          node -e "const net=require('net');(function check(n){const s=net.connect(3306,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>{if(n>30)process.exit(1);setTimeout(()=>check(n+1),2000)})})(0)"
           npx prisma generate
-          npx prisma db push --skip-generate
+          npx prisma db push --skip-generate --accept-data-loss
           node prisma/seed.js
         env:
-          DATABASE_URL: "mysql://root:root@127.0.0.1:3306/tasty_house_test"
+          DATABASE_URL: "mysql://ci_user:ci_password@127.0.0.1:3306/tasty_house_test"
 
       - name: Run Jest Tests
         run: npm test -- --passWithNoTests --forceExit
         env:
           NODE_ENV: test
           JWT_SECRET: "ci_test_secret_key_cs434"
-          DATABASE_URL: "mysql://root:root@127.0.0.1:3306/tasty_house_test"
+          DATABASE_URL: "mysql://ci_user:ci_password@127.0.0.1:3306/tasty_house_test"
 
   frontend-build:
     name: Frontend - Vite React Build Check
