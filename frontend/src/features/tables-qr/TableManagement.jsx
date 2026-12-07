@@ -282,7 +282,7 @@ const TableManagement = () => {
             <form onSubmit={handleAddTable} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1">
-                  Tên / Số bàn (Ví dụ: Bàn 09)
+                  Tên / Số bàn
                 </label>
                 <input
                   type="text"

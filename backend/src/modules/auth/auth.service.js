@@ -3,8 +3,12 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const login = async (username, password) => {
+  const cleanUsername = String(username || '')
+    .trim()
+    .replace(/@tastyhouse\.vn$/i, '');
+
   const user = await prisma.user.findUnique({
-    where: { username },
+    where: { username: cleanUsername },
   });
 
   if (!user) {

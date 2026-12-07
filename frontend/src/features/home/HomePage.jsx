@@ -191,8 +191,8 @@ const HomePage = () => {
 
           <div className="pt-2">
             <button
-              onClick={() => navigate('/order?token=TB01')}
-              className="px-5 py-2 rounded-full bg-navy-900 hover:bg-navy-800 text-white font-semibold text-xs tracking-wide transition shadow-sm"
+              onClick={() => navigate('/menu')}
+              className="px-5 py-2 rounded-full bg-navy-900 hover:bg-navy-800 text-white font-semibold text-xs tracking-wide transition shadow-sm cursor-pointer"
             >
               Xem thực đơn
             </button>
@@ -226,13 +226,9 @@ const HomePage = () => {
                   <span className="font-extrabold text-navy-900 text-sm">
                     {item.price?.toLocaleString('vi-VN')}đ
                   </span>
-                  <Link
-                    to="/order?token=TB01"
-                    className="text-xs font-bold text-navy-900 hover:underline flex items-center gap-1"
-                  >
-                    <span>Gọi món</span>
-                    <ChevronRight size={14} />
-                  </Link>
+                  <span className="text-[11px] font-semibold text-stone-400">
+                    {item.category?.name || 'Món đặc trưng'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -306,8 +302,8 @@ const HomePage = () => {
                 </a>
               </li>
               <li>
-                <Link to="/ban/1" className="hover:text-gold transition">
-                  Gọi món tại bàn
+                <Link to="/menu" className="hover:text-gold transition">
+                  Xem thực đơn
                 </Link>
               </li>
               <li>

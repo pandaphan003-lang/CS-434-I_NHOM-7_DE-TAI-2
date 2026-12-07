@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { authApi } from '../../services/auth.api';
+import { normalizeVietnamese } from '../../utils/text';
 import { useAuth } from '../../context/AuthContext';
 import { Plus, Search, Edit2, Lock, Unlock, Trash2, X } from 'lucide-react';
 
@@ -52,10 +53,10 @@ const UserManagement = () => {
   // Filter users
   const filteredUsers = users.filter((u) => {
     if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      const fn = (u.fullName || '').toLowerCase();
-      const un = (u.username || '').toLowerCase();
-      const ph = (u.phone || '').toLowerCase();
+      const q = normalizeVietnamese(searchTerm.trim());
+      const fn = normalizeVietnamese(u.fullName);
+      const un = normalizeVietnamese(u.username);
+      const ph = normalizeVietnamese(u.phone);
       if (!fn.includes(q) && !un.includes(q) && !ph.includes(q)) return false;
     }
 
@@ -95,12 +96,13 @@ const UserManagement = () => {
   const openModal = (u = null) => {
     if (u) {
       setEditingUser(u);
+      const rawEmail = u.email || `${u.username}@tastyhouse.vn`;
       setFormData({
         username: u.username,
         password: '',
         fullName: u.fullName || '',
-        phone: u.phone || '0901 000 111',
-        email: u.email || `${u.username}@tastyhouse.vn`,
+        phone: u.phone || '0901000111',
+        email: rawEmail.replace(/@.*$/, ''),
         role: u.role || 'CASHIER',
         workStatus: u.workStatus || (u.isActive ? 'ACTIVE' : 'RESIGNED'),
       });
@@ -122,10 +124,15 @@ const UserManagement = () => {
   const handleSaveUser = async (e) => {
     e.preventDefault();
     try {
+      const emailPrefix = (formData.email || '').trim().replace(/@.*$/, '');
+      const payload = {
+        ...formData,
+        email: emailPrefix ? `${emailPrefix}@tastyhouse.vn` : '',
+      };
       if (editingUser) {
-        await authApi.updateUser(editingUser.id, formData);
+        await authApi.updateUser(editingUser.id, payload);
       } else {
-        await authApi.register(formData);
+        await authApi.register(payload);
       }
       setShowModal(false);
       fetchUsers();
@@ -376,7 +383,7 @@ const UserManagement = () => {
                   required
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="Ví dụ: Trần Thu Hà"
+                  placeholder="Nhập họ và tên"
                   className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                 />
               </div>
@@ -390,7 +397,7 @@ const UserManagement = () => {
                     disabled={!!editingUser}
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                    placeholder="VD: thungan2"
+                    placeholder="Nhập tên đăng nhập"
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl disabled:bg-stone-100"
                   />
                 </div>
@@ -403,7 +410,7 @@ const UserManagement = () => {
                     required={!editingUser}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="••••••"
+                    placeholder="Nhập mật khẩu"
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                   />
                 </div>
@@ -415,8 +422,18 @@ const UserManagement = () => {
                   <input
                     type="tel"
                     value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="090..."
+                    onKeyDown={(e) => {
+                      if (
+                        !['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) &&
+                        !/^[0-9]$/.test(e.key)
+                      ) {
+                        e.preventDefault();
+                      }
+                    }}
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: e.target.value.replace(/[^0-9]/g, '') })
+                    }
+                    placeholder="Nhập số điện thoại"
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                   />
                 </div>
@@ -436,13 +453,23 @@ const UserManagement = () => {
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">Email</label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="nhanvien@tastyhouse.vn"
-                  className="w-full px-3 py-2 border border-stone-300 rounded-xl"
-                />
+                <div className="flex items-center border border-stone-300 rounded-xl overflow-hidden focus-within:ring-1 focus-within:ring-navy-900">
+                  <input
+                    type="text"
+                    value={formData.email}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        email: e.target.value.replace(/@.*/g, '').replace(/\s+/g, ''),
+                      })
+                    }
+                    placeholder="Nhập tên email"
+                    className="flex-1 min-w-0 px-3 py-2 text-xs focus:outline-none bg-white"
+                  />
+                  <span className="px-3 py-2 bg-stone-100 text-stone-500 border-l border-stone-300 text-xs font-semibold select-none shrink-0">
+                    @tastyhouse.vn
+                  </span>
+                </div>
               </div>
 
               <div className="pt-3 border-t border-stone-200 flex justify-end gap-2">

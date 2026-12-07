@@ -8,6 +8,7 @@ import CustomerLayout from '../components/layouts/CustomerLayout';
 
 // Features
 import HomePage from '../features/home/HomePage';
+import PublicMenuPage from '../features/home/PublicMenuPage';
 import LoginPage from '../features/auth/LoginPage';
 import UserManagement from '../features/auth/UserManagement';
 import TableOrderPage from '../features/customer-order/TableOrderPage';
@@ -35,11 +36,13 @@ const AppRoutes = () => {
       {/* 2. Đăng nhập (US01) - /login */}
       <Route path="/login" element={<LoginPage />} />
 
+      {/* Xem thực đơn công khai (chỉ xem, không đặt món / không hiển thị số bàn) */}
+      <Route path="/menu" element={<PublicMenuPage />} />
+
       {/* 3. Khách hàng gọi món tại bàn (Mobile-first) */}
       <Route path="/ban/:tableId" element={<TableOrderPage />} />
       <Route path="/order" element={<TableOrderPage />} />
       <Route path="/order/:tableId" element={<TableOrderPage />} />
-      <Route path="/menu" element={<TableOrderPage />} />
       <Route path="/menu/:tableToken" element={<TableOrderPage />} />
 
       {/* Trang giỏ hàng & theo dõi đơn khách hàng */}

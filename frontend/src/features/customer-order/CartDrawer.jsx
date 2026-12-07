@@ -127,7 +127,7 @@ const CartDrawer = ({ isOpen, onClose, table }) => {
               <textarea
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
-                placeholder="Ví dụ: Ăn liền, không hành, làm nhanh giúp mình..."
+                placeholder="Nhập ghi chú đơn hàng..."
                 rows={2}
                 className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-navy-900"
               />

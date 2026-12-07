@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { reservationApi } from '../../services/reservation.api';
+import { normalizeVietnamese } from '../../utils/text';
+import { toLocalDateKey } from '../../utils/date';
 import { tableApi } from '../../services/table.api';
 import { Plus, Search, Calendar, X, Users, Phone, MapPin, CheckCircle, Clock } from 'lucide-react';
 
@@ -47,14 +49,14 @@ const ReservationManagement = () => {
 
   const filteredReservations = reservations.filter((r) => {
     if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      const name = (r.customerName || '').toLowerCase();
-      const phone = (r.customerPhone || '').toLowerCase();
+      const q = normalizeVietnamese(searchTerm.trim());
+      const name = normalizeVietnamese(r.customerName);
+      const phone = normalizeVietnamese(r.customerPhone);
       if (!name.includes(q) && !phone.includes(q)) return false;
     }
 
     if (dateFilter) {
-      const rDate = new Date(r.reservationTime).toISOString().split('T')[0];
+      const rDate = toLocalDateKey(r.reservationTime);
       if (rDate !== dateFilter) return false;
     }
 

@@ -818,7 +818,7 @@ const TableOrderPage = () => {
                 <div className="flex gap-1.5">
                   <input
                     type="text"
-                    placeholder="Nhập mã (VD: TASTY10)..."
+                    placeholder="Nhập mã ưu đãi..."
                     value={promoCodeInput}
                     onChange={(e) => {
                       setPromoCodeInput(e.target.value.toUpperCase());
@@ -845,24 +845,6 @@ const TableOrderPage = () => {
                   <div className="flex justify-between items-center text-[11px] text-emerald-800 font-bold bg-emerald-50 p-1.5 rounded-lg border border-emerald-200">
                     <span>Đã áp dụng {appliedPromo.code}:</span>
                     <span>-{promoDiscount.toLocaleString('vi-VN')} đ</span>
-                  </div>
-                )}
-
-                {!appliedPromo && availablePromos.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {availablePromos.slice(0, 3).map((p) => (
-                      <button
-                        key={p.code}
-                        type="button"
-                        onClick={() => {
-                          setPromoCodeInput(p.code);
-                          handleApplyPromo(p.code);
-                        }}
-                        className="px-2 py-0.5 bg-white border border-amber-300 rounded text-[10px] font-bold text-amber-900 active:scale-95 cursor-pointer"
-                      >
-                        🏷️ {p.code} ({p.type === 'percent' ? `-${p.value}%` : `-${Math.round(p.value / 1000)}k`})
-                      </button>
-                    ))}
                   </div>
                 )}
               </div>

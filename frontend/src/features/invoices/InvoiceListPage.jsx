@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { invoiceApi } from '../../services/invoice.api';
+import { matchesCodeOrTable } from '../../utils/text';
+import { toLocalDateKey } from '../../utils/date';
 import { Search, ChevronLeft, ChevronRight, X, Printer } from 'lucide-react';
 
 const InvoiceListPage = () => {
@@ -28,35 +30,6 @@ const InvoiceListPage = () => {
     fetchInvoices();
   }, []);
 
-  const filteredInvoices = invoices.filter((inv) => {
-    // Search by invoice code or table
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      const code = (inv.invoiceNumber || `HD${inv.id}`).toLowerCase();
-      const table = (inv.order?.table?.tableNumber || '').toLowerCase();
-      if (!code.includes(term) && !table.includes(term)) return false;
-    }
-
-    // Payment method
-    if (methodFilter !== 'ALL') {
-      if (methodFilter === 'CASH' && inv.paymentMethod !== 'CASH') return false;
-      if (methodFilter === 'TRANSFER' && inv.paymentMethod !== 'BANK_TRANSFER') return false;
-      if (methodFilter === 'CARD' && inv.paymentMethod !== 'CARD') return false;
-    }
-
-    // Date
-    if (dateFilter) {
-      const d = new Date(inv.paidAt || inv.createdAt).toISOString().split('T')[0];
-      if (d !== dateFilter) return false;
-    }
-
-    return true;
-  });
-
-  const totalInvoices = filteredInvoices.length;
-  const totalPages = Math.ceil(totalInvoices / pageSize) || 1;
-  const paginatedInvoices = filteredInvoices.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
   const formatInvoiceCode = (inv) => {
     if (inv.invoiceNumber) {
       // E.g. INV-20261122-0011 -> HD0321
@@ -67,11 +40,47 @@ const InvoiceListPage = () => {
     return `HD0${inv.id}`;
   };
 
+  const filteredInvoices = invoices.filter((inv) => {
+    // Search by displayed invoice code (e.g. HD0321) or exact table number
+    if (
+      searchTerm.trim() &&
+      !matchesCodeOrTable(searchTerm, formatInvoiceCode(inv), inv.order?.table, inv.order?.tableId)
+    ) {
+      return false;
+    }
+
+    // Payment method
+    if (methodFilter !== 'ALL') {
+      if (methodFilter === 'CASH' && inv.paymentMethod !== 'CASH') return false;
+      if (
+        methodFilter === 'TRANSFER' &&
+        inv.paymentMethod !== 'BANK_TRANSFER' &&
+        inv.paymentMethod !== 'QR_CODE'
+      ) {
+        return false;
+      }
+      if (methodFilter === 'CARD' && inv.paymentMethod !== 'CARD') return false;
+    }
+
+    // Date (local timezone)
+    if (dateFilter) {
+      const d = toLocalDateKey(inv.paidAt || inv.createdAt);
+      if (d !== dateFilter) return false;
+    }
+
+    return true;
+  });
+
+  const totalInvoices = filteredInvoices.length;
+  const totalPages = Math.ceil(totalInvoices / pageSize) || 1;
+  const paginatedInvoices = filteredInvoices.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   const formatMethodLabel = (method) => {
     switch (method) {
       case 'CASH':
         return 'Tiền mặt';
       case 'BANK_TRANSFER':
+      case 'QR_CODE':
         return 'Chuyển khoản / QR';
       case 'CARD':
         return 'Thẻ ngân hàng';
@@ -139,13 +148,15 @@ const InvoiceListPage = () => {
         >
           <option value="ALL">Tất cả phương thức</option>
           <option value="CASH">Tiền mặt</option>
-          <option value="TRANSFER">Chuyển khoản / QR</option>
-          <option value="CARD">Thẻ ngân hàng</option>
+          <option value="TRANSFER">VietQR / Chuyển khoản</option>
         </select>
 
         {dateFilter && (
           <button
-            onClick={() => setDateFilter('')}
+            onClick={() => {
+              setDateFilter('');
+              setCurrentPage(1);
+            }}
             className="text-xs text-stone-500 hover:text-navy-900 underline"
           >
             Xóa ngày

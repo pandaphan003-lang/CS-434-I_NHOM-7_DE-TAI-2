@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { orderApi } from '../../services/order.api';
 import { menuApi } from '../../services/menu.api';
+import { normalizeVietnamese } from '../../utils/text';
 import { useSocket } from '../../context/SocketContext';
 import {
   Printer,
@@ -221,12 +222,14 @@ const KitchenBoard = () => {
   // Toggle item stock (US11: Bếp tồn kho trong ngày)
   const handleToggleStock = async (itemId) => {
     try {
-      await menuApi.toggleStock(itemId);
-      setMenuItems((prev) =>
-        prev.map((item) =>
-          item.id === itemId ? { ...item, isAvailable: !item.isAvailable } : item
-        )
-      );
+      const res = await menuApi.toggleStock(itemId);
+      if (res?.data) {
+        setMenuItems((prev) =>
+          prev.map((item) =>
+            item.id === itemId ? { ...item, ...res.data } : item
+          )
+        );
+      }
     } catch (err) {
       alert(err.message || 'Lỗi khi cập nhật tình trạng món');
     }
@@ -272,12 +275,20 @@ const KitchenBoard = () => {
     return Math.max(1, Math.floor(diffMs / 60000));
   };
 
+  const formatOrderNote = (order) => {
+    if (!order?.note) return '';
+    const tableLabel = order.table?.tableNumber || `Bàn ${order.tableId}`;
+    return order.note
+      .replace(/Tách từ ORD-[A-Za-z0-9-]+/g, `Tách từ ${tableLabel}`)
+      .replace(/Gộp từ bàn ID (\d+)/gi, 'Gộp từ Bàn $1');
+  };
+
   // Filtered menu items for Tab 2 (Tình trạng món)
   const filteredStockItems = menuItems.filter((item) => {
     if (!item.isSelling) return false; // Chỉ hiện món đang kinh doanh
     if (stockCatFilter !== 'ALL' && item.categoryId !== Number(stockCatFilter)) return false;
     if (stockSearch.trim()) {
-      return item.name.toLowerCase().includes(stockSearch.toLowerCase());
+      return normalizeVietnamese(item.name).includes(normalizeVietnamese(stockSearch.trim()));
     }
     return true;
   });
@@ -415,7 +426,7 @@ const KitchenBoard = () => {
                         {/* Order note */}
                         {order.note && (
                           <div className="p-2 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-900">
-                            📌 {order.note}
+                            📌 {formatOrderNote(order)}
                           </div>
                         )}
 
@@ -508,7 +519,7 @@ const KitchenBoard = () => {
 
                         {order.note && (
                           <div className="p-2 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-900">
-                            📌 {order.note}
+                            📌 {formatOrderNote(order)}
                           </div>
                         )}
 

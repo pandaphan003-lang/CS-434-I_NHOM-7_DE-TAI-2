@@ -143,7 +143,7 @@ const mergeTables = async ({ sourceTableId, targetTableId }) => {
         tableId: Number(sourceTableId),
         status: { in: ['PENDING', 'CONFIRMED', 'COOKING', 'READY', 'SERVED'] },
       },
-      include: { items: true },
+      include: { items: true, table: true },
     });
 
     if (!sourceOrder || sourceOrder.items.length === 0) {
@@ -177,11 +177,12 @@ const mergeTables = async ({ sourceTableId, targetTableId }) => {
     });
     const newTotal = updatedTargetItems.reduce((acc, it) => acc + it.price * it.quantity, 0);
 
+    const sourceTableLabel = sourceOrder.table?.tableNumber || `Bàn ${sourceTableId}`;
     await tx.order.update({
       where: { id: targetOrder.id },
       data: {
         totalAmount: newTotal,
-        note: `${targetOrder.note ? targetOrder.note + ' | ' : ''}Gộp từ bàn ID ${sourceTableId}`,
+        note: `${targetOrder.note ? targetOrder.note + ' | ' : ''}Gộp từ ${sourceTableLabel}`,
       },
     });
 
@@ -219,7 +220,7 @@ const splitBill = async ({ orderId, itemsToSplit }) => {
   return await prisma.$transaction(async (tx) => {
     const originalOrder = await tx.order.findUnique({
       where: { id: Number(orderId) },
-      include: { items: { include: { menuItem: true } } },
+      include: { table: true, items: { include: { menuItem: true } } },
     });
 
     if (!originalOrder) {
@@ -270,12 +271,13 @@ const splitBill = async ({ orderId, itemsToSplit }) => {
     );
 
     // Create new split order on the same table
+    const originalTableLabel = originalOrder.table?.tableNumber || `Bàn ${originalOrder.tableId}`;
     const splitOrder = await tx.order.create({
       data: {
         orderNumber: newOrderNumber,
         tableId: originalOrder.tableId,
         totalAmount: splitTotalAmount,
-        note: `Tách từ ${originalOrder.orderNumber}`,
+        note: `Tách từ ${originalTableLabel}`,
         status: originalOrder.status,
         items: {
           create: newOrderItemsData,

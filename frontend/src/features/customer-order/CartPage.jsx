@@ -171,7 +171,7 @@ const CartPage = () => {
               <textarea
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
-                placeholder="Ví dụ: Đem món khai vị trước, làm nhanh giúp mình..."
+                placeholder="Nhập ghi chú đơn hàng..."
                 rows={2}
                 className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-navy-900"
               />

@@ -31,11 +31,6 @@ const LoginPage = () => {
     }
   };
 
-  const handleQuickLogin = (u, p) => {
-    setUsername(u);
-    setPassword(p);
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-stone-50 p-4 font-sans">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-stone-200 p-8 space-y-6">
@@ -126,36 +121,6 @@ const LoginPage = () => {
             {submitting ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
           </button>
         </form>
-
-        {/* Demo Credentials Helper */}
-        <div className="pt-4 border-t border-stone-100 space-y-2">
-          <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wider text-center">
-            Đăng nhập nhanh 1 chạm (Mật khẩu: 123456)
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('admin', '123456')}
-              className="py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-navy-900 rounded-lg text-xs font-semibold text-center transition"
-            >
-              Quản trị viên
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('cashier', '123456')}
-              className="py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-navy-900 rounded-lg text-xs font-semibold text-center transition"
-            >
-              Thu ngân
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('kitchen', '123456')}
-              className="py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-navy-900 rounded-lg text-xs font-semibold text-center transition"
-            >
-              Bếp
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

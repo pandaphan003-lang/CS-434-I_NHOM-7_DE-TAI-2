@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { menuApi } from '../../services/menu.api';
+import { normalizeVietnamese } from '../../utils/text';
 import { Plus, Edit2, Trash2, Search, ExternalLink, X, Image as ImageIcon } from 'lucide-react';
 
 const MenuManagement = () => {
@@ -53,9 +54,9 @@ const MenuManagement = () => {
     if (statusFilter === 'AVAILABLE' && !item.isAvailable) return false;
     if (statusFilter === 'UNAVAILABLE' && item.isAvailable) return false;
     if (search.trim()) {
-      const q = search.toLowerCase();
-      const name = (item.name || '').toLowerCase();
-      const desc = (item.description || '').toLowerCase();
+      const q = normalizeVietnamese(search.trim());
+      const name = normalizeVietnamese(item.name);
+      const desc = normalizeVietnamese(item.description);
       if (!name.includes(q) && !desc.includes(q)) return false;
     }
     return true;
@@ -424,7 +425,7 @@ const MenuManagement = () => {
                   required
                   value={itemFormData.name}
                   onChange={(e) => setItemFormData({ ...itemFormData, name: e.target.value })}
-                  placeholder="Ví dụ: Phở bò tái nạm"
+                  placeholder="Nhập tên món ăn"
                   className="w-full px-3 py-2 border border-stone-300 rounded-xl focus:ring-1 focus:ring-navy-900 text-xs"
                 />
               </div>
@@ -438,7 +439,7 @@ const MenuManagement = () => {
                   step="1000"
                   value={itemFormData.price}
                   onChange={(e) => setItemFormData({ ...itemFormData, price: e.target.value })}
-                  placeholder="Ví dụ: 65000"
+                  placeholder="Nhập đơn giá"
                   className="w-full px-3 py-2 border border-stone-300 rounded-xl focus:ring-1 focus:ring-navy-900 text-xs"
                 />
               </div>
@@ -526,7 +527,7 @@ const MenuManagement = () => {
                   required
                   value={catNameInput}
                   onChange={(e) => setCatNameInput(e.target.value)}
-                  placeholder="Ví dụ: Lẩu đặc biệt"
+                  placeholder="Nhập tên danh mục"
                   className="w-full px-3 py-2 border border-stone-300 rounded-xl focus:ring-1 focus:ring-navy-900 text-xs"
                 />
               </div>

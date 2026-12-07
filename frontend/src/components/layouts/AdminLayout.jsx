@@ -125,7 +125,7 @@ const AdminLayout = () => {
     // 1. Kitchen Staff: only Kitchen tasks
     if (user?.role === 'KITCHEN') {
       return [
-        { name: 'Đơn cần chế biến', path: '/bep', icon: ChefHat, badge: 3 },
+        { name: 'Đơn cần chế biến', path: '/bep', icon: ChefHat },
         { name: 'Lịch sử chế biến', path: '/bep/lich-su', icon: History },
       ];
     }
@@ -135,9 +135,9 @@ const AdminLayout = () => {
       return [
         { name: 'Sơ đồ bàn', path: '/thu-ngan', icon: Grid },
         { name: 'Đơn hàng', path: '/thu-ngan/don-hang', icon: ClipboardList },
-        { name: 'Hóa đơn', path: '/thu-ngan/hoa-don', icon: Receipt, badge: 1 },
-        { name: 'Yêu cầu hỗ trợ', path: '/thu-ngan/yeu-cau', icon: Bell, badge: 1 },
-        { name: 'Đặt bàn trước', path: '/thu-ngan/dat-ban', icon: CalendarCheck, badge: 1 },
+        { name: 'Hóa đơn', path: '/thu-ngan/hoa-don', icon: Receipt },
+        { name: 'Yêu cầu hỗ trợ', path: '/thu-ngan/yeu-cau', icon: Bell },
+        { name: 'Đặt bàn trước', path: '/thu-ngan/dat-ban', icon: CalendarCheck },
         { name: 'Thống kê & báo cáo', path: '/thu-ngan/thong-ke', icon: BarChart2 },
       ];
     }
@@ -238,12 +238,6 @@ const AdminLayout = () => {
                     <Icon size={17} />
                     <span>{item.name}</span>
                   </div>
-
-                  {item.badge !== undefined && (
-                    <span className="w-5 h-5 flex items-center justify-center rounded-full bg-navy-900 text-white text-[10px] font-bold">
-                      {item.badge}
-                    </span>
-                  )}
                 </NavLink>
               );
             })}

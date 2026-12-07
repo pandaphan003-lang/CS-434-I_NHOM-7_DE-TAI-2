@@ -105,6 +105,15 @@ const PromotionManagement = () => {
     e.preventDefault();
     try {
       const isFixed = formData.discountType === 'FIXED';
+      const numericValue = Number(formData.discountValue);
+      if (isFixed && numericValue <= 0) {
+        alert('Số tiền giảm phải lớn hơn 0');
+        return;
+      }
+      if (!isFixed && (numericValue <= 0 || numericValue > 100)) {
+        alert('Mức giảm theo % phải nằm trong khoảng từ 1% đến 100%');
+        return;
+      }
       const payload = {
         code: formData.code.trim().toUpperCase(),
         name: formData.name.trim(),
@@ -366,7 +375,7 @@ const PromotionManagement = () => {
                     required
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                    placeholder="VD: GIAM20K"
+                    placeholder="Nhập mã khuyến mãi"
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl uppercase font-mono font-bold"
                   />
                 </div>
@@ -374,7 +383,18 @@ const PromotionManagement = () => {
                   <label className="block font-bold text-stone-700 mb-1">Loại giảm *</label>
                   <select
                     value={formData.discountType}
-                    onChange={(e) => setFormData({ ...formData, discountType: e.target.value })}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      const clampedVal =
+                        nextType === 'PERCENT' && Number(formData.discountValue) > 100
+                          ? 100
+                          : formData.discountValue;
+                      setFormData({
+                        ...formData,
+                        discountType: nextType,
+                        discountValue: clampedVal,
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white"
                   >
                     <option value="PERCENT">Giảm theo %</option>
@@ -390,7 +410,7 @@ const PromotionManagement = () => {
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Ví dụ: Giảm giá khai trương mùa thu"
+                  placeholder="Nhập tên chương trình"
                   className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                 />
               </div>
@@ -404,8 +424,21 @@ const PromotionManagement = () => {
                     type="number"
                     required
                     min="1"
+                    max={formData.discountType === 'PERCENT' ? 100 : undefined}
+                    step={formData.discountType === 'PERCENT' ? 1 : 1000}
                     value={formData.discountValue}
-                    onChange={(e) => setFormData({ ...formData, discountValue: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) e.preventDefault();
+                    }}
+                    onChange={(e) => {
+                      let val = e.target.value.replace(/[^0-9]/g, '');
+                      if (formData.discountType === 'PERCENT' && val !== '') {
+                        const num = Number(val);
+                        if (num > 100) val = '100';
+                        else if (num < 1) val = '1';
+                      }
+                      setFormData({ ...formData, discountValue: val });
+                    }}
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                   />
                 </div>
@@ -414,8 +447,14 @@ const PromotionManagement = () => {
                     <label className="block font-bold text-stone-700 mb-1">Giảm tối đa (đ)</label>
                     <input
                       type="number"
+                      min="0"
                       value={formData.maxDiscount}
-                      onChange={(e) => setFormData({ ...formData, maxDiscount: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, maxDiscount: e.target.value.replace(/[^0-9]/g, '') })
+                      }
                       className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                     />
                   </div>
@@ -427,8 +466,14 @@ const PromotionManagement = () => {
                   <label className="block font-bold text-stone-700 mb-1">Đơn tối thiểu (đ)</label>
                   <input
                     type="number"
+                    min="0"
                     value={formData.minOrderAmount}
-                    onChange={(e) => setFormData({ ...formData, minOrderAmount: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) e.preventDefault();
+                    }}
+                    onChange={(e) =>
+                      setFormData({ ...formData, minOrderAmount: e.target.value.replace(/[^0-9]/g, '') })
+                    }
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                   />
                 </div>
@@ -436,8 +481,14 @@ const PromotionManagement = () => {
                   <label className="block font-bold text-stone-700 mb-1">Số lượt dùng tối đa</label>
                   <input
                     type="number"
+                    min="0"
                     value={formData.usageLimit}
-                    onChange={(e) => setFormData({ ...formData, usageLimit: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) e.preventDefault();
+                    }}
+                    onChange={(e) =>
+                      setFormData({ ...formData, usageLimit: e.target.value.replace(/[^0-9]/g, '') })
+                    }
                     className="w-full px-3 py-2 border border-stone-300 rounded-xl"
                   />
                 </div>

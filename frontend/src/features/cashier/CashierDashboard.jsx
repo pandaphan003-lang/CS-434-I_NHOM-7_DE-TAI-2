@@ -7,6 +7,7 @@ import { tableApi } from '../../services/table.api';
 import { settingsApi } from '../../services/settings.api';
 import { promotionApi } from '../../services/promotion.api';
 import { useSocket } from '../../context/SocketContext';
+import { QRCodeSVG } from 'qrcode.react';
 import InvoiceTemplate from './InvoiceTemplate';
 import {
   Receipt,
@@ -31,10 +32,21 @@ import {
   AlertCircle,
   ShieldCheck,
   Tag,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 const CashierDashboard = () => {
   const { user, login } = useAuth();
+  const [copiedField, setCopiedField] = useState(null);
+  const [qrImgFailed, setQrImgFailed] = useState(false);
+
+  const handleCopyText = (key, text) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedField(key);
+    setTimeout(() => setCopiedField(null), 1500);
+  };
+
   const canCheckout = user?.role === 'ADMIN' || user?.role === 'CASHIER';
   const [searchParams] = useSearchParams();
   const [tables, setTables] = useState([]);
@@ -411,11 +423,6 @@ const CashierDashboard = () => {
         alert(`Mức chiết khấu (${discountPercent.toFixed(1)}%) vượt quá hạn mức Thu ngân (${discountLimitPercent}%). Vui lòng nhập mật khẩu Admin để duyệt!`);
         return;
       }
-    }
-
-    if (paymentMethod !== 'CASH' && !paidConfirmed) {
-      alert('Vui lòng tick chọn "Đã nhận tiền từ khách" trước khi hoàn tất thanh toán!');
-      return;
     }
 
     setSubmitting(true);
@@ -927,14 +934,21 @@ const CashierDashboard = () => {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white max-w-md w-full rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-                <h3 className="font-extrabold text-lg text-navy-900 font-display">
-                  Thanh toán đơn #{orderForCheckout.orderNumber}
-                </h3>
+            <div className="bg-white max-w-3xl w-full rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+              {/* Modal Header */}
+              <div className="px-6 py-4 flex items-center justify-between border-b border-stone-200 shrink-0">
+                <div>
+                  <h3 className="font-extrabold text-lg text-navy-900 font-display">
+                    Thanh toán đơn #{orderForCheckout.orderNumber}
+                  </h3>
+                  {selectedTable?.tableNumber && (
+                    <p className="text-xs text-stone-500 mt-0.5">{selectedTable.tableNumber}</p>
+                  )}
+                </div>
                 <button
                   onClick={() => {
                     setOrderForCheckout(null);
+                    setPaymentMethod('CASH');
                     setPaidConfirmed(false);
                     setAdminPassword('');
                     setAppliedPromo(null);
@@ -942,280 +956,258 @@ const CashierDashboard = () => {
                     setPromoError('');
                     setDiscount(0);
                   }}
-                  className="p-1 text-stone-400 hover:text-navy-900"
+                  className="p-1.5 text-stone-400 hover:text-navy-900 rounded-lg hover:bg-stone-100 transition"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              {/* Warning if items are still cooking */}
-              {hasUnfinished && (
-                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 flex items-start gap-2">
-                  <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold">Cảnh báo món chưa hoàn thành:</p>
-                    <p>Bàn vẫn còn món đang chờ chế biến hoặc đang nấu. Hãy xác nhận với khách trước khi xuất hóa đơn.</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Cảnh báo nếu tài khoản hiện tại không phải Thu ngân hoặc Admin */}
-              {!canCheckout && (
-                <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-900 space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-rose-700">
-                    <AlertTriangle size={16} />
-                    <span>Bạn đang ở phiên tài khoản: {user?.role === 'KITCHEN' ? 'Nhân viên Bếp' : user?.role || 'Khác'} (@{user?.username})</span>
-                  </div>
-                  <p className="text-[11px] text-stone-600">
-                    Bếp không có quyền thu tiền và xuất hóa đơn. Hãy đăng nhập tài khoản <b>Thu ngân (cashier)</b> hoặc <b>Quản trị viên (admin)</b> để hoàn tất.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await login('cashier', '123456');
-                        alert('Đã chuyển nhanh sang tài khoản Thu ngân (cashier) thành công! Bây giờ bạn có thể bấm Xác nhận thanh toán.');
-                      } catch (e) {
-                        alert(e.message);
-                      }
-                    }}
-                    className="w-full py-2 px-3 bg-navy-900 hover:bg-navy-800 text-white rounded-lg font-bold text-xs transition cursor-pointer"
-                  >
-                    Bấm vào đây để chuyển sang Thu ngân (cashier)
-                  </button>
-                </div>
-              )}
-
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between text-stone-600 text-sm">
-                  <span>Tiền món (Tạm tính):</span>
-                  <span className="font-bold text-navy-900">
-                    {subtotal.toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-
-                {/* Khung Áp dụng Mã khuyến mãi / Voucher */}
-                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="font-extrabold text-navy-900 flex items-center gap-1.5 text-xs">
-                      <Tag size={14} className="text-amber-700" />
-                      <span>Áp mã khuyến mãi / Voucher:</span>
-                    </label>
-                    {appliedPromo && (
-                      <button
-                        type="button"
-                        onClick={handleRemovePromo}
-                        className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <X size={12} /> Bỏ mã
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Nhập mã (VD: TASTY10, VIP50K)..."
-                      value={promoCodeInput}
-                      onChange={(e) => {
-                        setPromoCodeInput(e.target.value.toUpperCase());
-                        setPromoError('');
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleApplyPromo();
-                        }
-                      }}
-                      disabled={!!appliedPromo}
-                      className="flex-1 px-3 py-1.5 text-xs font-mono font-bold bg-white border border-stone-300 rounded-xl uppercase tracking-wider focus:outline-none focus:border-navy-900 disabled:bg-stone-100"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleApplyPromo()}
-                      disabled={checkingPromo || !!appliedPromo || !promoCodeInput.trim()}
-                      className="px-3.5 py-1.5 bg-navy-900 hover:bg-navy-800 disabled:bg-stone-300 text-white rounded-xl font-bold text-xs transition cursor-pointer"
-                    >
-                      {checkingPromo ? 'Kiểm tra...' : 'Áp dụng'}
-                    </button>
-                  </div>
-
-                  {promoError && (
-                    <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1">
-                      <AlertCircle size={12} />
-                      <span>{promoError}</span>
-                    </p>
-                  )}
-
-                  {appliedPromo && (
-                    <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
-                      <div>
-                        <p className="font-extrabold flex items-center gap-1 text-[11px]">
-                          <CheckCircle2 size={13} className="text-emerald-600" />
-                          <span>Mã <b>{appliedPromo.code}</b>: {appliedPromo.name}</span>
-                        </p>
-                        <p className="text-[10px] text-emerald-700 mt-0.5">
-                          {appliedPromo.type === 'percent'
-                            ? `Giảm ${appliedPromo.value}% (tối đa ${(appliedPromo.maxDiscount || 0).toLocaleString('vi-VN')}đ)`
-                            : `Giảm ${appliedPromo.value.toLocaleString('vi-VN')}đ`}
-                        </p>
-                      </div>
-                      <span className="font-extrabold text-xs text-emerald-700">
-                        -{(Number(discount) || 0).toLocaleString('vi-VN')}đ
-                      </span>
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto space-y-4">
+                {/* Warning if items are still cooking */}
+                {hasUnfinished && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Cảnh báo món chưa hoàn thành:</p>
+                      <p>Bàn vẫn còn món đang chờ chế biến hoặc đang nấu. Hãy xác nhận với khách trước khi xuất hóa đơn.</p>
                     </div>
-                  )}
-
-                  {/* Gợi ý các mã voucher đang có sẵn */}
-                  {!appliedPromo && availablePromos.length > 0 && (
-                    <div className="pt-1">
-                      <p className="text-[10px] font-bold text-stone-500 mb-1">Mã có sẵn cho bàn:</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {availablePromos.map((p) => {
-                          const isEligible = subtotal >= (p.minOrder || 0);
-                          return (
-                            <button
-                              key={p.code}
-                              type="button"
-                              onClick={() => handleSelectPromo(p)}
-                              disabled={!isEligible}
-                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition ${
-                                isEligible
-                                  ? 'bg-white border-amber-300 text-amber-900 hover:bg-amber-100 cursor-pointer shadow-xs active:scale-95'
-                                  : 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed opacity-60'
-                              }`}
-                              title={
-                                !isEligible
-                                  ? `Cần đơn từ ${(p.minOrder || 0).toLocaleString('vi-VN')}đ (hiện tại: ${subtotal.toLocaleString('vi-VN')}đ)`
-                                  : p.name
-                              }
-                            >
-                              🏷️ {p.code} ({p.type === 'percent' ? `-${p.value}%` : `-${Math.round(p.value / 1000)}k`})
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="font-bold text-stone-700">
-                      Chiết khấu / Giảm giá (đ):
-                    </label>
-                    <span className="text-[11px] text-stone-500">
-                      Tối đa Thu ngân: <strong>{discountLimitPercent}%</strong>
-                    </span>
-                  </div>
-                  <input
-                    type="number"
-                    min="0"
-                    step="5000"
-                    value={discount}
-                    onChange={(e) => setDiscount(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm font-bold text-navy-900 focus:outline-none focus:border-navy-900"
-                  />
-                  {exceedsLimit && (
-                    <div className="mt-2 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1.5">
-                      <p className="font-bold flex items-center gap-1">
-                        <ShieldCheck size={14} />
-                        <span>Vượt hạn mức {discountLimitPercent}% ({discountPercent.toFixed(1)}%). Cần Admin duyệt:</span>
-                      </p>
-                      <input
-                        type="password"
-                        placeholder="Nhập mật khẩu Admin (123456)..."
-                        value={adminPassword}
-                        onChange={(e) => setAdminPassword(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-rose-300 rounded-lg text-xs font-medium"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex justify-between text-stone-600">
-                  <span>Thuế VAT ({vatRate}%):</span>
-                  <span className="font-bold text-navy-900">
-                    +{vatAmount.toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">
-                    Phương thức thanh toán:
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('CASH')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1 ${
-                        paymentMethod === 'CASH'
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white border-stone-200 text-stone-700'
-                      }`}
-                    >
-                      <Banknote size={14} />
-                      <span>Tiền mặt</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('BANK_TRANSFER')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1 ${
-                        paymentMethod === 'BANK_TRANSFER'
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white border-stone-200 text-stone-700'
-                      }`}
-                    >
-                      <CreditCard size={14} />
-                      <span>Chuyển khoản</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('QR_CODE')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1 ${
-                        paymentMethod === 'QR_CODE'
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white border-stone-200 text-stone-700'
-                      }`}
-                    >
-                      <QrCode size={14} />
-                      <span>VietQR</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Non-cash manual confirmation checkbox (US15) */}
-                {paymentMethod !== 'CASH' && (
-                  <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="paidConfirmCheck"
-                      checked={paidConfirmed}
-                      onChange={(e) => setPaidConfirmed(e.target.checked)}
-                      className="w-4 h-4 text-navy-900 rounded cursor-pointer"
-                    />
-                    <label htmlFor="paidConfirmCheck" className="font-bold text-navy-900 cursor-pointer">
-                      Đã nhận đủ tiền từ khách (Thu ngân tick tay)
-                    </label>
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-stone-200 flex justify-between items-center text-sm">
-                  <span className="font-extrabold text-stone-800">Tổng thực thu:</span>
-                  <span className="text-2xl font-extrabold text-navy-900 font-display">
-                    {finalAmount.toLocaleString('vi-VN')} đ
-                  </span>
+                {/* Cảnh báo nếu tài khoản hiện tại không phải Thu ngân hoặc Admin */}
+                {!canCheckout && (
+                  <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-900 space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-rose-700">
+                      <AlertTriangle size={16} />
+                      <span>Bạn đang ở phiên tài khoản: {user?.role === 'KITCHEN' ? 'Nhân viên Bếp' : user?.role || 'Khác'} (@{user?.username})</span>
+                    </div>
+                    <p className="text-[11px] text-stone-600">
+                      Bếp không có quyền thu tiền và xuất hóa đơn. Vui lòng đăng nhập bằng tài khoản <b>Thu ngân</b> hoặc <b>Quản trị viên</b> để hoàn tất.
+                    </p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start text-xs">
+                  {/* Cột trái: Hóa đơn chi tiết món & tổng kết tiền */}
+                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-stone-500 pb-2 border-b border-stone-200">
+                      <span>Chi tiết món ({orderForCheckout.items?.filter((it) => it.status !== 'CANCELLED').length || 0})</span>
+                      <span>Thành tiền</span>
+                    </div>
+
+                    <div className="max-h-56 overflow-y-auto divide-y divide-stone-200/70 pr-1">
+                      {orderForCheckout.items
+                        ?.filter((it) => it.status !== 'CANCELLED')
+                        .map((it) => (
+                          <div key={it.id} className="py-2 flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-navy-900 leading-snug">
+                                {it.menuItem?.name || `Món #${it.menuItemId}`}
+                              </p>
+                              <p className="text-[11px] text-stone-500 mt-0.5">
+                                {it.quantity} × {(it.price || 0).toLocaleString('vi-VN')} đ
+                              </p>
+                            </div>
+                            <span className="font-bold text-navy-900 shrink-0">
+                              {((it.price || 0) * (it.quantity || 1)).toLocaleString('vi-VN')} đ
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+
+                    <div className="pt-3 border-t border-dashed border-stone-300 space-y-2">
+                      <div className="flex justify-between text-stone-600">
+                        <span>Tiền món (Tạm tính):</span>
+                        <span className="font-bold text-navy-900">
+                          {subtotal.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+
+                      {discountVal > 0 && (
+                        <div className="flex justify-between text-emerald-700">
+                          <span>Giảm giá voucher:</span>
+                          <span className="font-bold">-{discountVal.toLocaleString('vi-VN')} đ</span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between text-stone-600">
+                        <span>Thuế VAT ({vatRate}%):</span>
+                        <span className="font-bold text-navy-900">
+                          +{vatAmount.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-stone-200 flex justify-between items-center">
+                        <span className="font-extrabold text-sm text-stone-800">Tổng thực thu:</span>
+                        <span className="text-xl font-extrabold text-navy-900 font-display">
+                          {finalAmount.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cột phải: Mã khuyến mãi & Phương thức thanh toán */}
+                  <div className="space-y-4">
+                    {/* Khung Áp dụng Mã khuyến mãi / Voucher */}
+                    <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="font-extrabold text-navy-900 flex items-center gap-1.5 text-xs">
+                          <Tag size={14} className="text-amber-700" />
+                          <span>Áp mã khuyến mãi / Voucher:</span>
+                        </label>
+                        {appliedPromo && (
+                          <button
+                            type="button"
+                            onClick={handleRemovePromo}
+                            className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <X size={12} /> Bỏ mã
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Nhập mã ưu đãi..."
+                          value={promoCodeInput}
+                          onChange={(e) => {
+                            setPromoCodeInput(e.target.value.toUpperCase());
+                            setPromoError('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyPromo();
+                            }
+                          }}
+                          disabled={!!appliedPromo}
+                          className="flex-1 px-3 py-1.5 text-xs font-mono font-bold bg-white border border-stone-300 rounded-xl uppercase tracking-wider focus:outline-none focus:border-navy-900 disabled:bg-stone-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleApplyPromo()}
+                          disabled={checkingPromo || !!appliedPromo || !promoCodeInput.trim()}
+                          className="px-3.5 py-1.5 bg-navy-900 hover:bg-navy-800 disabled:bg-stone-300 text-white rounded-xl font-bold text-xs transition cursor-pointer"
+                        >
+                          {checkingPromo ? 'Kiểm tra...' : 'Áp dụng'}
+                        </button>
+                      </div>
+
+                      {promoError && (
+                        <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1">
+                          <AlertCircle size={12} />
+                          <span>{promoError}</span>
+                        </p>
+                      )}
+
+                      {appliedPromo && (
+                        <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
+                          <div>
+                            <p className="font-extrabold flex items-center gap-1 text-[11px]">
+                              <CheckCircle2 size={13} className="text-emerald-600" />
+                              <span>Mã <b>{appliedPromo.code}</b>: {appliedPromo.name}</span>
+                            </p>
+                            <p className="text-[10px] text-emerald-700 mt-0.5">
+                              {appliedPromo.type === 'percent'
+                                ? `Giảm ${appliedPromo.value}% (tối đa ${(appliedPromo.maxDiscount || 0).toLocaleString('vi-VN')}đ)`
+                                : `Giảm ${appliedPromo.value.toLocaleString('vi-VN')}đ`}
+                            </p>
+                          </div>
+                          <span className="font-extrabold text-xs text-emerald-700">
+                            -{(Number(discount) || 0).toLocaleString('vi-VN')}đ
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-stone-700 mb-1.5">
+                        Phương thức thanh toán:
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('CASH')}
+                          className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                            paymentMethod === 'CASH'
+                              ? 'bg-navy-900 text-white border-navy-900 shadow-xs'
+                              : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          <Banknote size={15} />
+                          <span>Tiền mặt</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('QR_CODE')}
+                          className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                            paymentMethod === 'QR_CODE'
+                              ? 'bg-navy-900 text-white border-navy-900 shadow-xs'
+                              : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          <QrCode size={15} />
+                          <span>VietQR</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* VietQR Scannable Code */}
+                    {paymentMethod === 'QR_CODE' && (
+                      <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl flex flex-col items-center text-center space-y-2 text-xs">
+                        <p className="font-extrabold text-navy-900 flex items-center gap-1.5">
+                          <QrCode size={14} className="text-navy-900" />
+                          <span>Quét mã VietQR để thanh toán</span>
+                        </p>
+                        <div className="bg-white p-2 rounded-xl border border-stone-200 shadow-xs">
+                          {!qrImgFailed ? (
+                            <img
+                              src={`https://img.vietqr.io/image/MB-0123456789-compact2.png?amount=${Math.round(
+                                finalAmount
+                              )}&addInfo=${encodeURIComponent(
+                                `THANH TOAN ${(selectedTable?.tableNumber || 'BAN').toUpperCase()}`
+                              )}&accountName=${encodeURIComponent('TASTY HOUSE RESTAURANT')}`}
+                              alt="VietQR Thanh Toán"
+                              onError={() => setQrImgFailed(true)}
+                              className="w-40 h-40 object-contain"
+                            />
+                          ) : (
+                            <QRCodeSVG
+                              value={`VIETQR|MB|0123456789|${Math.round(finalAmount)}|THANH TOAN ${(
+                                selectedTable?.tableNumber || 'BAN'
+                              ).toUpperCase()}`}
+                              size={156}
+                            />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-600">
+                          Số tiền: <b className="text-navy-900">{Math.round(finalAmount).toLocaleString('vi-VN')} đ</b> · Nội dung:{' '}
+                          <b className="font-mono text-navy-900">
+                            THANH TOAN {(selectedTable?.tableNumber || 'BAN').toUpperCase()}
+                          </b>
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-3 flex gap-2">
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/70 flex gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setOrderForCheckout(null);
+                    setPaymentMethod('CASH');
                     setPaidConfirmed(false);
+                    setAppliedPromo(null);
+                    setPromoCodeInput('');
+                    setPromoError('');
+                    setDiscount(0);
                   }}
-                  className="flex-1 py-2.5 border border-stone-300 rounded-xl text-xs font-bold text-stone-700 hover:bg-stone-50"
+                  className="flex-1 py-2.5 border border-stone-300 bg-white rounded-xl text-xs font-bold text-stone-700 hover:bg-stone-100 cursor-pointer"
                 >
                   Đóng
                 </button>

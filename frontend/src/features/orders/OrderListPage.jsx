@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { orderApi } from '../../services/order.api';
+import { matchesCodeOrTable } from '../../utils/text';
+import { toLocalDateKey } from '../../utils/date';
 import { useSocket } from '../../context/SocketContext';
 import { Search, Calendar, ChevronLeft, ChevronRight, X, Clock, CheckCircle2 } from 'lucide-react';
 
@@ -50,13 +52,22 @@ const OrderListPage = () => {
     }
   }, [socket]);
 
+  const getDisplayOrderCode = (order) => {
+    if (order.orderNumber) {
+      if (order.orderNumber.startsWith('DH')) return order.orderNumber;
+      const parts = order.orderNumber.split('-');
+      if (parts.length >= 3 && parts[1].length > 4) {
+        return `DH0${parts[2] || parts[parts.length - 1].slice(-3)}`;
+      }
+      return order.orderNumber;
+    }
+    return `DH0${order.id}`;
+  };
+
   const filteredOrders = orders.filter((o) => {
-    // Search
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      const code = (o.orderNumber || `DH${o.id}`).toLowerCase();
-      const table = (o.table?.tableNumber || `Bàn ${o.tableId}`).toLowerCase();
-      if (!code.includes(term) && !table.includes(term)) return false;
+    // Search by displayed order code (e.g. DH0327) or exact table number
+    if (searchTerm.trim() && !matchesCodeOrTable(searchTerm, getDisplayOrderCode(o), o.table, o.tableId)) {
+      return false;
     }
 
     // Status filter
@@ -67,9 +78,9 @@ const OrderListPage = () => {
       if (statusFilter === 'CANCELLED' && o.status !== 'CANCELLED') return false;
     }
 
-    // Date filter
+    // Date filter (local timezone)
     if (dateFilter) {
-      const oDate = new Date(o.createdAt).toISOString().split('T')[0];
+      const oDate = toLocalDateKey(o.createdAt);
       if (oDate !== dateFilter) return false;
     }
 
@@ -199,7 +210,10 @@ const OrderListPage = () => {
 
         {dateFilter && (
           <button
-            onClick={() => setDateFilter('')}
+            onClick={() => {
+              setDateFilter('');
+              setCurrentPage(1);
+            }}
             className="text-xs text-stone-500 hover:text-navy-900 underline"
           >
             Xóa ngày

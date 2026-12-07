@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { tableApi } from '../../services/table.api';
 import { menuApi } from '../../services/menu.api';
+import { normalizeVietnamese } from '../../utils/text';
 import { useCart } from '../../context/CartContext';
 import { useSocket } from '../../context/SocketContext';
 import CartDrawer from './CartDrawer';
@@ -100,7 +101,8 @@ const MenuPage = () => {
 
   const filteredItems = menuItems.filter((item) => {
     const matchCategory = selectedCategory ? item.categoryId === selectedCategory : true;
-    const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = normalizeVietnamese(searchQuery.trim());
+    const matchSearch = !q || normalizeVietnamese(item.name).includes(q);
     return matchCategory && matchSearch;
   });
 

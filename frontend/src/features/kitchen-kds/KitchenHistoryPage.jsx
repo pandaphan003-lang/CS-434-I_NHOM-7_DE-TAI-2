@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { orderApi } from '../../services/order.api';
+import { normalizeVietnamese, matchesCodeOrTable } from '../../utils/text';
 import { ChefHat, Clock, CheckCircle2, Search, ArrowLeft, RefreshCw, Calendar, Utensils } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -34,10 +35,11 @@ const KitchenHistoryPage = () => {
   }, []);
 
   const filteredOrders = completedOrders.filter((order) => {
-    const tableStr = order.table?.tableNumber || `Bàn ${order.tableId}`;
-    const matchTable = tableStr.toLowerCase().includes(searchTerm.toLowerCase());
+    if (!searchTerm.trim()) return true;
+    const term = normalizeVietnamese(searchTerm.trim());
+    const matchTable = matchesCodeOrTable(searchTerm, '', order.table, order.tableId);
     const matchDish = order.items?.some((i) =>
-      i.menuItem?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+      normalizeVietnamese(i.menuItem?.name).includes(term)
     );
     return matchTable || matchDish;
   });
